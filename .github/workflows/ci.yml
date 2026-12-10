@@ -68,10 +68,9 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
-    # Informational until findings are triaged; promote to a blocking gate before release.
+    # Informational until findings are triaged; promote to a blocking release gate before release.
     continue-on-error: true
     permissions:
-      security-events: write
       actions: read
       contents: read
 
@@ -86,10 +85,15 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
 
-      - name: Upload Trivy results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
+      # Code Scanning is not enabled on this repository, so preserve the SARIF
+      # report as a build artifact instead of failing the job on SARIF upload.
+      - name: Archive Trivy SARIF report
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: 'trivy-results.sarif'
+          name: trivy-sarif-report
+          path: trivy-results.sarif
+          if-no-files-found: error
+          retention-days: 14
 
   build:
     name: Build
