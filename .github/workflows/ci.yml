@@ -5,9 +5,6 @@ on:
     branches: [master, main, develop]
   pull_request:
     branches: [master, main, develop]
-    branches: [main, master, develop]
-  pull_request:
-    branches: [main, master, develop]
 
 permissions:
   contents: read
@@ -71,7 +68,7 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
-    # This job is informational; it does not block the build job.
+    # Informational until findings are triaged; promote to a blocking gate before release.
     continue-on-error: true
     permissions:
       security-events: write
@@ -120,4 +117,3 @@ jobs:
           name: build-artifacts
           path: .next/
           retention-days: 5
-
