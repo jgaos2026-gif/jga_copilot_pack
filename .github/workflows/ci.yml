@@ -99,6 +99,11 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     needs: [test]
+    # Non-secret placeholders are for compile-time only. They do not prove
+    # Supabase connectivity and must never be used in a deployed runtime.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: CI_BUILD_PLACEHOLDER_NOT_A_SECRET
 
     steps:
       - uses: actions/checkout@v4
