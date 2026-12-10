@@ -223,7 +223,7 @@ export async function handleCreateProject(req: NextRequest, state: string) {
  * GET /api/state-[state]/projects/[id]
  * Get project details
  */
-export async function handleGetProject(req: NextRequest, state: string, id: string) {
+export async function handleGetProject(_req: NextRequest, state: string, id: string) {
   try {
     const { data, error } = await supabase
       .from('projects')
