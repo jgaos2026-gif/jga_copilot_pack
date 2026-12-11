@@ -22,7 +22,9 @@ export interface StripePaymentLinkResult {
   paymentStage: PaymentLinkStage;
 }
 
-let stripeClient: Stripe | null = null;
+type StripeClient = InstanceType<typeof Stripe>;
+
+let stripeClient: StripeClient | null = null;
 
 function getStripeClient(): InstanceType<typeof Stripe> {
   if (stripeClient) {
