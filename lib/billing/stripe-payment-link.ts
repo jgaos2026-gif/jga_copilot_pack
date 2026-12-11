@@ -90,7 +90,6 @@ export async function createStripePaymentLink(
       metadata,
     },
     metadata,
-    customer_email: input.customerEmail,
   });
 
   return {
