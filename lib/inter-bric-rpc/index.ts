@@ -181,8 +181,7 @@ export class RpcServer {
   private handlers: Map<string, (params: any) => Promise<any>> = new Map();
 
   constructor(config: mTLSConfig) {
-    // Store config for future use (currently unused)
-    void config;
+    this.config = config;
   }
 
   /**
