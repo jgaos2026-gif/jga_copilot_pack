@@ -69,7 +69,8 @@ export class RpcClient {
   private callLog: RpcRequest[] = [];
 
   constructor(config: mTLSConfig) {
-    this.config = config;
+    // Reserved for future server-level transport configuration.
+    void config;
   }
 
   /**
@@ -177,7 +178,6 @@ export class RpcClient {
  * RPC Server for receiving calls from other BRICs
  */
 export class RpcServer {
-  private config: mTLSConfig;
   private handlers: Map<string, (params: any) => Promise<any>> = new Map();
 
   constructor(config: mTLSConfig) {
