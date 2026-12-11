@@ -5,7 +5,6 @@ export type PaymentLinkStage = 'deposit' | 'final';
 export interface CreateStripePaymentLinkInput {
   projectId: string;
   clientId?: string;
-  customerEmail?: string;
   amountCents: number;
   currency: string;
   paymentStage: PaymentLinkStage;
