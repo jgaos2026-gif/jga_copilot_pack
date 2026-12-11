@@ -207,7 +207,7 @@ ${colors.cyan}╔═════════════════════
 
     console.log(`\n${colors.cyan}Security audit framework...${colors.reset}`)
     try {
-      const exists = await fs.access(path.join(process.cwd(), 'scripts', 'security-audit.ts'))
+      await fs.access(path.join(process.cwd(), 'scripts', 'security-audit.ts'))
       console.log(`${colors.green}✅${colors.reset} Security audit: 5-phase comprehensive validation`)
       console.log(`   Phases: secrets, dependencies, architecture, encryption, compliance`)
       this.checks.push({
