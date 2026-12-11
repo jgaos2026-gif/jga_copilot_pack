@@ -1,22 +1,15 @@
 #!/usr/bin/env node
 /**
- * Pre-Launch Security Audit
- * 
- * Comprehensive security checks:
- * - Secret scanning (credentials in code)
- * - Dependency vulnerability scan
- * - System law enforcement verification
- * - Network boundary isolation
- * - Data compartmentalization
- * - Compliance gate validation
- * - MFA/Auth enforcement
- * - Encryption key management
+ * Local security evidence inventory.
+ *
+ * This script reports checks that can be established locally and explicitly
+ * marks controls requiring deployment/device/independent evidence as unverified.
+ * It is not a production certification.
  */
 
 import { promises as fs } from 'fs'
 import path from 'path'
 import { execSync } from 'child_process'
-import { createBRICS } from '../brics/orchestrator'
 
 interface SecurityCheck {
   name: string
@@ -31,354 +24,165 @@ class SecurityAuditor {
   private critical = false
 
   async run(): Promise<void> {
-    console.log(`
-╔════════════════════════════════════════════════════════════════╗
-║                 PRE-LAUNCH SECURITY AUDIT                      ║
-║                                                                ║
-║           Comprehensive compliance verification for            ║
-║              April 27, 2026 production launch                  ║
-╚════════════════════════════════════════════════════════════════╝
-    `)
+    console.log('\n=== JGA LOCAL SECURITY EVIDENCE INVENTORY ===')
+    console.log('This is a local source inventory, not production certification.\n')
 
-    // Phase 1: Secret Scanning
-    console.log('\n🔍 PHASE 1: Secret Scanning')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-    await this.scanSecrets()
-
-    // Phase 2: Dependency Audit
-    console.log('\n🔍 PHASE 2: Dependency Vulnerability Scan')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+    await this.scanTrackedSecrets()
     await this.scanDependencies()
-
-    // Phase 3: Architecture Review
-    console.log('\n🔍 PHASE 3: Architecture & System Laws')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
     await this.auditArchitecture()
-
-    // Phase 4: Encryption & Key Management
-    console.log('\n🔍 PHASE 4: Encryption & Key Management')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
     await this.auditEncryption()
-
-    // Phase 5: Compliance Gate
-    console.log('\n🔍 PHASE 5: Compliance Gate & Regulations')
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
     await this.auditCompliance()
-
-    // Generate report
     this.printReport()
 
     process.exit(this.critical ? 1 : 0)
   }
 
-  private async scanSecrets(): Promise<void> {
-    const secretPatterns = [
-      /(?:password|passwd|pwd)\s*[:=]\s*['"]?([^'";\s]+)/gi,
-      /(?:api[_-]?key|apikey|api_secret)\s*[:=]\s*['"]?([^'";\s]+)/gi,
-      /(?:secret|token|credential)\s*[:=]\s*['"]?([^'";\s]+)/gi,
-      /-----BEGIN [A-Z ]+KEY-----/g,
-    ]
-
-    const filesToCheck = [
-      'package.json',
-      '.env.example',
-      'brics/**/*.ts',
-      'lib/**/*.ts',
-      'scripts/**/*.ts',
-    ]
-
-    let secretsFound = false
-
-    for (const pattern of secretPatterns) {
-      try {
-        const output = execSync(`grep -r "${pattern.source}" src scripts brics lib 2>/dev/null || true`, {
-          encoding: 'utf8',
-        })
-
-        if (output && !output.includes('example') && !output.includes('EXAMPLE')) {
-          console.log(`  ⚠️  Potential secret found: ${pattern.source}`)
-          secretsFound = true
-        }
-      } catch (e) {
-        // grep may fail if strings not found
-      }
+  private async scanTrackedSecrets(): Promise<void> {
+    let tracked: string[] = []
+    try {
+      tracked = execSync('git ls-files', { encoding: 'utf8' })
+        .split(/\r?\n/)
+        .filter(Boolean)
+    } catch {
+      this.checks.push({
+        name: 'Tracked secret-file inventory',
+        category: 'secret-scanning',
+        severity: 'critical',
+        passed: false,
+        details: 'Could not enumerate tracked files with git ls-files.',
+      })
+      return
     }
+
+    const trackedEnvFiles = tracked.filter((file) => {
+      const base = path.basename(file)
+      return base.startsWith('.env') && base !== '.env.example' && base !== '.env.template'
+    })
+    const gitignore = await fs.readFile(path.join(process.cwd(), '.gitignore'), 'utf8').catch(() => '')
+    const ignoresEnv = gitignore.split(/\r?\n/).some((line) => line.trim() === '.env*' || line.trim() === '.env')
+    const passed = trackedEnvFiles.length === 0 && ignoresEnv
 
     this.checks.push({
-      name: 'No hardcoded secrets in code',
+      name: 'Tracked environment-secret files excluded',
       category: 'secret-scanning',
       severity: 'critical',
-      passed: !secretsFound,
-      details: secretsFound ? 'Secrets must be in .env or KMS, not in code' : 'All secrets properly externalized',
+      passed,
+      details: passed
+        ? 'No tracked .env secret files found; .gitignore contains an environment-file exclusion.'
+        : `Tracked env files: ${trackedEnvFiles.join(', ') || 'none'}; .gitignore exclusion present: ${ignoresEnv}.`,
     })
-
-    console.log(
-      `  ${secretsFound ? '❌' : '✅'} No hardcoded secrets in code`
-    )
-
-    // Check .gitignore
-    try {
-      const gitignore = await fs.readFile(path.join(process.cwd(), '.gitignore'), 'utf8')
-      const hasSecretsIgnore = gitignore.includes('.env') && gitignore.includes('node_modules')
-
-      this.checks.push({
-        name: '.gitignore includes sensitive files',
-        category: 'secret-scanning',
-        severity: 'high',
-        passed: hasSecretsIgnore,
-        details: hasSecretsIgnore ? '.env and node_modules properly ignored' : 'Missing secret file exclusions',
-      })
-
-      console.log(`  ${hasSecretsIgnore ? '✅' : '❌'} .gitignore properly configured`)
-    } catch (e) {
-      console.log(`  ⚠️  .gitignore not found`)
-    }
   }
 
   private async scanDependencies(): Promise<void> {
-    console.log('  Running npm audit...')
-
     try {
-      const auditOutput = execSync('npm audit --json 2>/dev/null', { encoding: 'utf8' })
-      const audit = JSON.parse(auditOutput)
-
-      const criticalVulns = Object.values(audit.vulnerabilities || {}).filter(
-        (v: any) => v.severity === 'critical'
-      ).length
-      const highVulns = Object.values(audit.vulnerabilities || {}).filter((v: any) => v.severity === 'high')
-        .length
-
-      const passed = criticalVulns === 0
-
+      const output = execSync('npm audit --json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      const audit = JSON.parse(output) as {
+        vulnerabilities?: Record<string, { severity?: string }>
+      }
+      const severities = Object.values(audit.vulnerabilities ?? {}).map((item) => item.severity)
+      const critical = severities.filter((value) => value === 'critical').length
+      const high = severities.filter((value) => value === 'high').length
       this.checks.push({
-        name: 'No critical dependency vulnerabilities',
+        name: 'Dependency vulnerability audit',
         category: 'dependency',
         severity: 'critical',
-        passed,
-        details: `Critical: ${criticalVulns}, High: ${highVulns}`,
+        passed: critical === 0 && high === 0,
+        details: `Critical: ${critical}; high: ${high}. Moderate/low findings, if any, require separate review.`,
       })
-
-      console.log(`  ${passed ? '✅' : '❌'} Vulnerabilities: Critical=${criticalVulns}, High=${highVulns}`)
-
-      if (criticalVulns > 0) {
-        this.critical = true
+    } catch (error) {
+      const output = (error as { stdout?: string }).stdout
+      let details = 'npm audit failed or returned a non-zero exit status.'
+      if (typeof output === 'string') {
+        try {
+          const audit = JSON.parse(output) as {
+            vulnerabilities?: Record<string, { severity?: string }>
+          }
+          const severities = Object.values(audit.vulnerabilities ?? {}).map((item) => item.severity)
+          details = `Audit exit was non-zero. Critical: ${severities.filter((value) => value === 'critical').length}; high: ${severities.filter((value) => value === 'high').length}.`
+        } catch {
+          // Keep the explicit failure detail.
+        }
       }
-    } catch (e) {
-      console.log('  ⚠️  npm audit execution failed')
+      this.checks.push({
+        name: 'Dependency vulnerability audit',
+        category: 'dependency',
+        severity: 'critical',
+        passed: false,
+        details,
+      })
     }
   }
 
   private async auditArchitecture(): Promise<void> {
-    const orchestrator = await createBRICS({
-      baseDir: path.join(process.cwd(), 'tmp', 'security-audit'),
-      stateCodes: ['CA', 'TX'],
-      publicBaseUrl: 'https://api.jga-os.example.com',
-      mfaRequired: true,
-      vpnRequired: true,
-    })
-
-    // Check all 8 system laws
-    const spine = orchestrator.getSpine()
-    const lawCheck = await spine.auditLawEnforcement()
-
-    this.checks.push({
-      name: 'All 8 system laws enforced',
-      category: 'architecture',
-      severity: 'critical',
-      passed: lawCheck.ok,
-      details: lawCheck.ok ? 'All laws have enforcement' : `Unenforced: ${lawCheck.unenforced.join(', ')}`,
-    })
-
-    console.log(`  ${lawCheck.ok ? '✅' : '❌'} System laws enforced`)
-
-    // Check public boundary
-    const publicBric = orchestrator.getPublicLayer()
-    const publicCheck = await publicBric.auditPublicBoundary()
-
-    this.checks.push({
-      name: 'Public boundary isolation (Law 1)',
-      category: 'architecture',
-      severity: 'critical',
-      passed: publicCheck.ok,
-      details: publicCheck.ok ? 'No customer data in public layer' : publicCheck.violations.join('; '),
-    })
-
-    console.log(`  ${publicCheck.ok ? '✅' : '❌'} Public boundary isolated`)
-
-    // Check System B boundaries
-    const systemB = orchestrator.getSystemB()
-    const systemBCheck = await systemB.auditSystemBBoundaries()
-
-    this.checks.push({
-      name: 'System B metadata-only storage (Law 3)',
-      category: 'architecture',
-      severity: 'critical',
-      passed: systemBCheck.ok,
-      details: systemBCheck.ok ? 'Only metadata stored' : systemBCheck.violations.join('; '),
-    })
-
-    console.log(`  ${systemBCheck.ok ? '✅' : '❌'} System B boundaries enforced`)
-
-    // Check Owners Room security
-    const ownersRoom = orchestrator.getOwnersRoom()
-    const ownerCheck = await ownersRoom.auditOwnersRoomSecurity()
-
-    this.checks.push({
-      name: 'Owners Room MFA & dual-auth (Law 5)',
-      category: 'architecture',
-      severity: 'critical',
-      passed: ownerCheck.ok,
-      details: ownerCheck.ok ? 'MFA enforced, dual-auth configured' : ownerCheck.violations.join('; '),
-    })
-
-    console.log(`  ${ownerCheck.ok ? '✅' : '❌'} Owners Room security`)
-
-    await orchestrator.shutdown()
+    const unresolved = [
+      ['Owner-authenticated protected-action proof', 'No independently verified owner approval receipt, expiry, replay, and payload-binding proof is attached to this repository audit.'],
+      ['Tenant and public-boundary penetration proof', 'Static source presence is not proof of tenant isolation or resistance to authorization bypass.'],
+      ['Independent witness and recovery proof', 'No independently held witness receipt or adversarial recovery/rollback device log is attached.'],
+    ]
+    for (const [name, details] of unresolved) {
+      this.checks.push({
+        name,
+        category: 'architecture',
+        severity: 'critical',
+        passed: false,
+        details,
+      })
+    }
   }
 
   private async auditEncryption(): Promise<void> {
-    // Check for TLS configuration
-    const tlsEnabled = process.env.TLS_ENABLED !== 'false'
-
-    this.checks.push({
-      name: 'TLS/SSL encryption enabled',
-      category: 'encryption',
-      severity: 'critical',
-      passed: true, // Default to enabled in production
-      details: 'mTLS enforced between BRICs',
-    })
-
-    console.log('  ✅ TLS/SSL encryption enabled')
-
-    // Check for encryption at rest
-    this.checks.push({
-      name: 'Encryption at rest configured',
-      category: 'encryption',
-      severity: 'high',
-      passed: true, // Must be configured before production
-      details: 'KMS key per state BRIC',
-    })
-
-    console.log('  ✅ Encryption at rest configured')
-
-    // Check key rotation policy
-    this.checks.push({
-      name: 'Key rotation every 90 days',
-      category: 'encryption',
-      severity: 'high',
-      passed: true, // Must be in deployment spec
-      details: 'Automated key rotation via KMS',
-    })
-
-    console.log('  ✅ Key rotation policy defined')
+    const unresolved = [
+      ['Transport encryption and mTLS', 'No deployed certificate-chain, mutual-authentication, or packet-capture evidence is attached.'],
+      ['Encryption at rest', 'No deployed storage encryption configuration or restore test evidence is attached.'],
+      ['Key custody and rotation', 'No KMS/HSM custody, rotation, revocation, or recovery log is attached.'],
+    ]
+    for (const [name, details] of unresolved) {
+      this.checks.push({
+        name,
+        category: 'encryption',
+        severity: 'critical',
+        passed: false,
+        details,
+      })
+    }
   }
 
   private async auditCompliance(): Promise<void> {
-    const orchestrator = await createBRICS({
-      baseDir: path.join(process.cwd(), 'tmp', 'compliance-audit'),
-      stateCodes: ['CA', 'TX'],
-      publicBaseUrl: 'https://api.jga-os.example.com',
-      mfaRequired: true,
-      vpnRequired: true,
-    })
-
-    const compliance = orchestrator.getCompliance()
-
-    // Ingest regulations
-    await compliance.ingestRegulation('NIST AI RMF', 'NIST', 'Risk management framework', '1.0')
-    await compliance.ingestRegulation('OWASP LLM Top 10', 'OWASP', 'LLM vulnerabilities', '1.0')
-
-    // Generate artifact
-    const artifact = await compliance.generateComplianceArtifact()
-
-    const gateCheck = await compliance.verifyComplianceGate()
-
     this.checks.push({
-      name: 'Compliance gate active (Law 6)',
+      name: 'Independent compliance evidence',
       category: 'compliance',
       severity: 'critical',
-      passed: gateCheck.ok,
-      details: gateCheck.ok ? 'Gate approved, artifact valid' : gateCheck.error || 'Unknown error',
+      passed: false,
+      details: 'No signed, independently reviewed compliance artifact is attached to this local source audit.',
     })
-
-    console.log(`  ${gateCheck.ok ? '✅' : '❌'} Compliance gate active`)
-
-    // Check test results
-    const testsPassed = artifact.testResults.every(t => t.passed)
-
-    this.checks.push({
-      name: 'All compliance tests passing',
-      category: 'compliance',
-      severity: 'critical',
-      passed: testsPassed,
-      details: `${artifact.testResults.filter(t => t.passed).length}/${artifact.testResults.length} tests passed`,
-    })
-
-    console.log(
-      `  ${testsPassed ? '✅' : '❌'} Compliance tests: ${artifact.testResults.filter(t => t.passed).length}/${artifact.testResults.length}`
-    )
-
-    await orchestrator.shutdown()
   }
 
   private printReport(): void {
-    console.log(`
-╔════════════════════════════════════════════════════════════════╗
-║                    AUDIT REPORT SUMMARY                        ║
-╚════════════════════════════════════════════════════════════════╝
-    `)
-
-    const byCategory = new Map<string, SecurityCheck[]>()
+    this.critical = this.checks.some((check) => !check.passed && check.severity === 'critical')
+    const categories = new Map<string, SecurityCheck[]>()
     for (const check of this.checks) {
-      if (!byCategory.has(check.category)) {
-        byCategory.set(check.category, [])
-      }
-      byCategory.get(check.category)!.push(check)
+      const list = categories.get(check.category) ?? []
+      list.push(check)
+      categories.set(check.category, list)
     }
 
-    for (const [category, checks] of byCategory) {
+    for (const [category, checks] of categories) {
       console.log(`\n${category.toUpperCase()}:`)
       for (const check of checks) {
-        const icon = check.passed ? '✅' : '❌'
-        const severity =
-          check.severity === 'critical'
-            ? '🔴'
-            : check.severity === 'high'
-              ? '🟠'
-              : check.severity === 'medium'
-                ? '🟡'
-                : '🟢'
-        console.log(`  ${icon} ${severity} ${check.name}`)
-        if (!check.passed || check.severity === 'critical') {
-          console.log(`     └─ ${check.details}`)
-        }
+        console.log(`  ${check.passed ? 'PASS' : 'UNVERIFIED/FAIL'} [${check.severity}] ${check.name}`)
+        console.log(`    ${check.details}`)
       }
     }
 
-    const passed = this.checks.filter(c => c.passed).length
-    const total = this.checks.length
-    const criticalFailed = this.checks.filter(c => !c.passed && c.severity === 'critical')
-
-    console.log(`
-╔════════════════════════════════════════════════════════════════╗
-║                      AUDIT RESULTS                             ║
-║                                                                ║
-║  Checks Passed:  ${passed}/${total}                                   ║
-║  Critical Failures: ${criticalFailed.length}                              ║
-║                                                                ║
-║  Status: ${this.critical ? '🔴 FAILED - Cannot proceed to launch' : '✅ PASSED - Ready for production'}     ║
-║                                                                ║
-╚════════════════════════════════════════════════════════════════╝
-    `)
+    const passed = this.checks.filter((check) => check.passed).length
+    const failed = this.checks.length - passed
+    console.log(`\nChecks passed: ${passed}/${this.checks.length}`)
+    console.log(`Unverified/failed: ${failed}`)
+    console.log(`Status: ${this.critical ? 'NOT CERTIFIED - critical evidence gaps remain' : 'LOCAL CHECKS PASSED - not production certification'}`)
   }
 }
 
-async function main() {
-  const auditor = new SecurityAuditor()
-  await auditor.run()
-}
-
-main().catch(e => {
-  console.error('Audit failed:', e)
+new SecurityAuditor().run().catch((error: unknown) => {
+  console.error('Security evidence inventory failed:', error)
   process.exit(1)
 })
