@@ -13,7 +13,6 @@ const requestSchema = z.object({
   currency: z.string().default('USD'),
   payment_stage: z.enum(['deposit', 'final']),
   description: z.string().max(200).optional(),
-  customer_email: z.string().email().optional(),
   success_url: z.string().url().optional(),
   metadata: z.record(z.string(), z.string()).optional(),
 });
@@ -26,7 +25,6 @@ export async function POST(request: NextRequest) {
     const paymentLink = await createStripePaymentLink({
       projectId: body.project_id,
       clientId: body.client_id,
-      customerEmail: body.customer_email,
       amountCents,
       currency: body.currency,
       paymentStage: body.payment_stage,
