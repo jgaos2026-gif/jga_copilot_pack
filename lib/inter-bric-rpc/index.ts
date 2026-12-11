@@ -69,8 +69,7 @@ export class RpcClient {
   private callLog: RpcRequest[] = [];
 
   constructor(config: mTLSConfig) {
-    // Reserved for future server-level transport configuration.
-    void config;
+    this.config = config;
   }
 
   /**
@@ -181,7 +180,8 @@ export class RpcServer {
   private handlers: Map<string, (params: any) => Promise<any>> = new Map();
 
   constructor(config: mTLSConfig) {
-    this.config = config;
+    // The current server receives handlers directly; transport config is not consumed here.
+    void config;
   }
 
   /**
