@@ -40,7 +40,7 @@ class LoadTester {
   async runLoadTest(): Promise<LoadTestResult> {
     console.log(`
 ╔════════════════════════════════════════════════════════════════╗
-║           LOAD TEST: Production Readiness Verification         ║
+║          LOAD TEST: Local System B Prototype Simulation        ║
 ║                                                                ║
 ║  Target: 1,000 contractors, 100 concurrent leads               ║
 ║  Duration: ${this.config.testDurationSeconds}s                                    ║
@@ -48,15 +48,10 @@ class LoadTester {
     `)
 
     this.startTime = Date.now()
-    const orchestrator = await createBRICS({
+    const systemB = new SystemBBric({
       baseDir: path.join(process.cwd(), 'tmp', 'load-test'),
-      stateCodes: Object.keys(this.config.stateDistribution),
-      publicBaseUrl: 'https://api.jga-os.example.com',
-      mfaRequired: true,
-      vpnRequired: true,
     })
-
-    const systemB = orchestrator.getSystemB()
+    await systemB.ensureDir()
     let totalLeads = 0
     let totalContractors = 0
     let totalAssignments = 0
@@ -143,7 +138,9 @@ class LoadTester {
       p99LatencyMs: latencies.length > 0 ? latencies[Math.floor(latencies.length * 0.99)] : 0,
       errorsCount: errorCount,
       throughputPerSecond: totalLeads / testDuration,
-      passed: errorCount === 0 && totalLeads >= 900, // Pass if < 10% error rate and 900+ leads
+      passed: errorCount === 0 && totalLeads >= 900 &&
+        (latencies.length === 0 || latencies[Math.floor(latencies.length * 0.99)] < 500) &&
+        testDuration > 0 && totalLeads / testDuration > 5,
     }
 
     console.log(`
@@ -166,7 +163,7 @@ class LoadTester {
   • Total Errors:                ${result.errorsCount}
   • Error Rate:                  ${((result.errorsCount / result.totalLeadsProcessed) * 100).toFixed(1)}%
 
-${result.passed ? '✅ PASSED: System meets production performance targets' : '❌ FAILED: Performance below acceptable thresholds'}
+${result.passed ? '✅ PASSED: Local prototype simulation thresholds met (not production acceptance)' : '❌ FAILED: Local prototype simulation thresholds not met'}
 
 Thresholds:
   ✓ P99 Latency < 500ms          ${result.p99LatencyMs < 500 ? '✅' : '❌'}
@@ -174,7 +171,6 @@ Thresholds:
   ✓ Throughput > 5 leads/sec     ${result.throughputPerSecond > 5 ? '✅' : '❌'}
     `)
 
-    await orchestrator.shutdown()
     return result
   }
 }
