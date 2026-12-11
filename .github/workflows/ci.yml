@@ -68,8 +68,7 @@ jobs:
   security:
     name: Security Scan
     runs-on: ubuntu-latest
-    # Informational until findings are triaged; promote to a blocking release gate before release.
-    continue-on-error: true
+    # High and critical findings block the PR; do not treat a scan as green on findings.
     permissions:
       actions: read
       contents: read
@@ -84,10 +83,13 @@ jobs:
           scan-ref: '.'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
 
       # Code Scanning is not enabled on this repository, so preserve the SARIF
       # report as a build artifact instead of failing the job on SARIF upload.
       - name: Archive Trivy SARIF report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: trivy-sarif-report
