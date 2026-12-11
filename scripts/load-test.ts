@@ -8,7 +8,7 @@
  * - State BRIC data isolation under load
  */
 
-import { createBRICS } from '../brics/orchestrator'
+import { SystemBBric } from '../brics/system-b/index'
 import path from 'path'
 
 interface LoadTestConfig {
