@@ -4,7 +4,7 @@ export default function Home() {
       <div className="text-center max-w-2xl mx-auto px-4">
         <h1 className="text-5xl font-bold mb-6">JGA Enterprise OS</h1>
         <p className="text-xl mb-8 opacity-90">
-          Enterprise Operating System with 8 System Laws for secure, compliant business operations
+          A prototype workspace for evidence-first business operations and governed workflows
         </p>
         
         <div className="flex flex-col md:flex-row gap-4 justify-center mb-12">
@@ -25,15 +25,15 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
           <div className="bg-blue-700 p-6 rounded-lg">
             <h3 className="text-lg font-bold mb-2">Secure</h3>
-            <p className="opacity-90">End-to-end encryption, mTLS, MFA enforcement</p>
+            <p className="opacity-90">Security controls require deployment configuration and independent verification.</p>
           </div>
           <div className="bg-blue-700 p-6 rounded-lg">
             <h3 className="text-lg font-bold mb-2">Compliant</h3>
-            <p className="opacity-90">8 system laws, dual-auth, audit trail</p>
+            <p className="opacity-90">Policy checks and audit workflows are under active validation.</p>
           </div>
           <div className="bg-blue-700 p-6 rounded-lg">
             <h3 className="text-lg font-bold mb-2">Scalable</h3>
-            <p className="opacity-90">State-isolated BRICs, event-driven architecture</p>
+            <p className="opacity-90">Modular services with integration and isolation still to be proven.</p>
           </div>
         </div>
       </div>
