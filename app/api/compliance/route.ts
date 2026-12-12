@@ -1,64 +1,39 @@
-import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 /**
- * Compliance Status Endpoint
- * Returns compliance gate status and system health indicators
+ * This endpoint intentionally does not certify compliance.
+ * Runtime evidence sources, authorization, and independent verification are
+ * not wired into this prototype. Returning a green compliance result would
+ * be a false attestation.
  */
 export async function GET() {
-  try {
-    return NextResponse.json(
-      {
-        status: 'compliant',
-        gates: {
-          mfa_enforced: true,
-          dual_auth_enabled: true,
-          encryption_active: true,
-          rls_policies: true,
-          audit_logging: true,
-        },
-        timestamp: new Date().toISOString(),
-        laws_enforced: 8,
+  return NextResponse.json(
+    {
+      status: 'unverified',
+      compliant: false,
+      certification: 'NOT_ESTABLISHED',
+      gates: {
+        mfa_enforced: 'UNVERIFIED',
+        dual_auth_enabled: 'UNVERIFIED',
+        encryption_active: 'UNVERIFIED',
+        rls_policies: 'UNVERIFIED',
+        audit_logging: 'UNVERIFIED',
+        state_isolation: 'UNVERIFIED',
       },
-      { status: 200 }
-    );
-  } catch (error) {
-    return NextResponse.json(
-      { status: 'non-compliant', error: String(error) },
-      { status: 503 }
-    );
-  }
+      reason: 'No live evidence adapters are connected to this endpoint.',
+      timestamp: new Date().toISOString(),
+    },
+    { status: 503 }
+  );
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { checkType } = body;
-
-    // Validate compliance for specific check type
-    const complianceResults: Record<string, boolean> = {
-      'mfa-enforcement': true,
-      'dual-auth': true,
-      'encryption': true,
-      'rls-policies': true,
-      'audit-trail': true,
-      'state-isolation': true,
-    };
-
-    const result = checkType ? complianceResults[checkType] : true;
-
-    return NextResponse.json(
-      {
-        compliant: result,
-        checkType: checkType || 'all',
-        timestamp: new Date().toISOString(),
-      },
-      { status: 200 }
-    );
-  } catch (error) {
-    return NextResponse.json(
-      { error: 'Invalid request', compliant: false },
-      { status: 400 }
-    );
-  }
+export async function POST() {
+  return NextResponse.json(
+    {
+      compliant: false,
+      certification: 'NOT_ESTABLISHED',
+      error: 'Compliance checks are not implemented as live evidence-backed operations.',
+    },
+    { status: 501 }
+  );
 }
