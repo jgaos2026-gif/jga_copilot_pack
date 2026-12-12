@@ -7,7 +7,8 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
   fullName: z.string().min(1),
-  role: z.enum(['contractor', 'client', 'staff']).default('client'),
+  // Public self-registration cannot grant staff privileges.
+  role: z.enum(['contractor', 'client']).default('client'),
   stateCode: z.string().max(10).optional(),
 });
 
@@ -26,7 +27,8 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email: data.email,
       password: data.password,
-      email_confirm: true,
+      // Require the configured Supabase email-confirmation flow before sign-in.
+      email_confirm: false,
       user_metadata: { full_name: data.fullName, role: data.role },
     });
 
