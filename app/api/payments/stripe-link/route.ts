@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { requireUser } from '@/lib/auth/require-user';
 import { createStripePaymentLink } from '@/lib/billing/stripe-payment-link';
 import { createServerClient } from '@/lib/supabase';
 
@@ -19,6 +20,13 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Verify the caller before anything that creates a payment link or writes
+  // with the service-role client (STITCH-PAY-01).
+  const caller = await requireUser(request);
+  if (caller instanceof NextResponse) {
+    return caller;
+  }
+
   try {
     const body = requestSchema.parse(await request.json());
     const amountCents = Math.round(body.amount * 100);

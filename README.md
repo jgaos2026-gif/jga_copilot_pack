@@ -4,7 +4,7 @@
 
 A Next.js/TypeScript **prototype** of a modular enterprise platform built on the **Modular BRICS** (Boundedly Resilient Integrity-layered Coordinated Services) design: API handlers, an orchestrator, signed checkpoints with corruption detection and restore, replicas, and an owners room.
 
-**Status: prototype, not deployed.** `npx vitest run` → **96 passed, 22 skipped** (12 test files; 2026-12-17, Node 22). Run all tests with `npm run test:run`.
+**Status: prototype, not deployed.** `npx vitest run` → **102 passed, 22 skipped** (13 test files run; 2026-12-17, Node 22). Run all tests with `npm run test:run`.
 
 > **Scope and limits.** Nothing here has been deployed or verified at production scale. "Raft" replication calls an external Raft service only if one is configured; otherwise it falls back to local in-process replicas. The Kubernetes manifests in `k8s/` and the Dockerfile are untested templates. Revenue, launch-date and load figures in the linked planning docs are projections, not measurements.
 
@@ -160,126 +160,30 @@ npm run type-check      # TypeScript strict check
 
 ---
 
-## 🚀 System Overview
+## What the tests in this repository show (2026-12-17)
 
-### What Is JGA Enterprise OS?
+Only what a test run in a clean sandbox (Linux, Node 22, `npx vitest run`) demonstrated is listed here. Result: **102 passed, 22 skipped, 0 failed** on branch `hark/harden-2026-12-17`. The 22 skipped tests are the Supabase integration suite (`__tests__/integration.test.ts`), which runs only when a live Supabase project is configured; it was not run.
 
-A prototype modular platform for global contractor management with:
+| Behaviour | Test that shows it |
+|---|---|
+| Signed checkpoints: a bit flip in a replica is detected, the replica is restored from a checkpoint, and the replicas agree again (in-process, local replicas) | `brics/demo/corrupt-heal.test.ts` (DEMO.1–6), `tests/sovereign-stitch*.test.ts` |
+| Policy engine deny-by-default decisions | `tests/policy-engine.test.ts` |
+| Inter-BRIC RPC and event bus behaviour (in-process) | `tests/inter-bric-rpc.test.ts`, `tests/event-system.test.ts` |
+| Pricing and billing calculations | `tests/pricing*.test.ts`, `tests/billing.test.ts` |
+| Payment-link creation refuses unauthenticated and forged-token callers | `tests/payment-auth.test.ts` (Stripe and Supabase mocked) |
 
-- **7 Distributed Layers** (Public, System B, Spine, State BRICs, Owners Room, Overseer, Compliance)
-- **8 Core System Laws** (enforced at network, schema, code, and audit tiers)
-- **Zero-Trust Architecture** (deny-by-default inter-BRIC communication)
-- **Checkpoint corruption detection and restore** (signed checkpoints; 3-node Raft only with an external Raft service, local fallback otherwise)
-- **Kubernetes manifests (untested templates)** (StatefulSet + Deployments + Ingress + HPA)
-- **Enterprise Compliance** (NIST AI RMF, OWASP LLM Top 10, per-state isolation)
+## Design intent (not verified by any test here)
 
-### 8 System Laws (Code-Enforced)
+The design describes seven layers (Public, System B, Spine, State BRICs, Owners Room, Overseer, Compliance) and eight system laws (public boundary, no customer data in Spine, metadata-only System B, per-state isolation, MFA + dual-auth for owners, compliance gate, Stitch corruption healing, zero-trust inter-BRIC calls). These are goals of the architecture. Except for the rows in the table above, no test in this repository demonstrates them.
 
-1. **Unidirectional Public Boundary** - Public BRIC only outbound, never inbound
-2. **Spine Has No Customer Data** - Policy engine isolated from PII/sensitive data
-3. **System B Metadata-Only** - Capture layer cannot store customer details
-4. **State BRIC Complete Isolation** - CA data ≠ TX data (separate keys, DBs, clusters)
-5. **Owners Room Requires MFA + Dual-Auth** - Administrative access locked down
-6. **Compliance Gate Blocks Business Calls** - Regulation violations = auto call block
-7. **Stitch Brick Detects & Heals Corruption** - SHA-256 + Merkle + 3-node consensus
-8. **Zero-Trust Inter-BRIC Communication** - Every call denied by default, explicit enable only
+## Not yet proven
 
----
-
-## ⚡ Quick Start
-
-### Prerequisites
-- **Node.js** 18+ and **npm** 9+
-- **Git** (for version control)
-- **Docker** (for containerization - optional for local demo)
-
-### Installation
-
-```bash
-# Clone repository
-git clone https://github.com/jgaos2026-gif/jga_copilot_pack.git
-cd jga_copilot_pack
-
-# Install dependencies
-npm install --legacy-peer-deps
-
-# Run the full test suite (96 passed, 22 skipped as of 2026-12-17)
-npm run test:run
-```
-
-### Verify System Works (Pick One)
-
-**Demo Only (15 minutes):**
-```bash
-npm run test:demo
-# Runs the 6 corruption-detection/heal demo scenarios
-```
-
-**Full Validation (45 minutes):**
-```bash
-npm run test:demo          # Verify integrity ✅
-npm run security-audit     # Validate no blockers ✅
-npm run load-test         # Prove performance ✅
-```
-
-**Full Stack (2+ hours):**
-```bash
-npm run test:demo          # ✅
-npm run security-audit     # ✅
-npm run load-test         # ✅
-npm run launch            # Pre-flight checks
-npm run go-live           # Final orchestration
-```
-
----
-
-## 🧪 Test Commands
-
-| Command | Purpose | Expected Result |
-|---------|---------|-----------------|
-| `npm run test:demo` | Corruption detection & healing (6 scenarios) | 6 demo scenarios |
-| `npm run test:all` | Full test suite | 96 passed, 22 skipped |
-| `npm run security-audit` | 5-phase security validation | ✅ No blockers |
-| `npm run load-test` | 1k contractors, 100 concurrent leads | target P99 < 500ms (not independently verified) |
-| `npm run launch` | Pre-flight checks | ✅ All clear |
-| `npm run go-live` | Final orchestration | ✅ Ready to deploy |
-
----
-
-## 📊 Demo Test Suite (6 Scenarios)
-
-The `npm run test:demo` command verifies all 8 system laws:
-
-```
-✅ DEMO.1: Healthy Baseline (207-234ms)
-   ├─ 100 micro-bricks loaded across 3 Raft replicas
-   ├─ All 8 system laws enforced
-   └─ Consensus healthy (3/3)
-
-✅ DEMO.2: Data Corruption Simulated
-   ├─ Bit flip injected into secondary-1 checkpoint
-   └─ Stitch brick marked corrupted
-
-✅ DEMO.3: Corruption Detected
-   ├─ Hash verification found mismatch
-   └─ Law #7 triggered (stitch brick integrity)
-
-✅ DEMO.4: Automatic Healing
-   ├─ Checkpoint restored from primary
-   ├─ Log replay applied 50 mutations
-   └─ Replica synchronized
-
-✅ DEMO.5: Consensus Restored
-   ├─ All 3 replicas verified healthy
-   ├─ Merkle trees synchronized
-   └─ Zero-trust PermissionChecker operational
-
-✅ DEMO.6: Full Cycle Complete
-   ├─ Corrupt → Detect → Heal → Validate
-   └─ System ready for next request
-```
-
----
+- Deployment of any kind (Vercel, Docker, Kubernetes manifests in `k8s/`); none has been run.
+- Performance or load figures (latency, healing time, concurrency); `npm run load-test` was not run and no measurement is recorded.
+- Supabase-backed behaviour, row-level security, MFA, dual-auth, per-state key isolation.
+- Real Raft replication (only the local in-process fallback is exercised).
+- Middleware authentication: it checks only that a session cookie is present. Routes that write data must verify the token themselves (see `lib/auth/require-user.ts`); only the payment-link route does so today.
+- Results of `npm run security-audit`, `npm run launch` and `npm run go-live`; not run.
 
 ## 📁 Project Structure
 
@@ -333,42 +237,6 @@ jga-os/
 
 ---
 
-## 🏗️ Architecture Layers
-
-| Layer | Purpose | Status |
-|-------|---------|--------|
-| **Public** | Stateless marketing + CDN | ✅ Complete |
-| **System B** | Lead capture + provisioning | ✅ Complete |
-| **Spine** | 8 laws enforcement engine | ✅ Complete |
-| **State BRICs** | Per-state isolation (CA, TX) | ✅ Complete |
-| **Owners Room** | MFA + dual-auth admin panel | ✅ Complete |
-| **Overseer** | Incident detection + response | ✅ Complete |
-| **Compliance** | NIST/OWASP regulation gate | ✅ Complete |
-| **Stitch Brick** | Corruption detection & healing | ✅ Complete |
-
-All 7 layers implemented and tested. See [brics/ARCH.md](./brics/ARCH.md) for complete specification.
-
----
-
-## 🔒 Security & Compliance
-
-**Tested & Verified:**
-- ✅ Corruption detection (bit flip injection)
-- ✅ Automatic healing (checkpoint restore)
-- ✅ Zero-trust enforcement (deny-by-default)
-- ✅ MFA validation (dual-auth testing)
-- ✅ Compliance gate (regulation blocking)
-- ✅ Secret scanning (5-phase audit)
-
-**Infrastructure:**
-- mTLS between pods
-- NetworkPolicy (zero-trust, deny-by-default)
-- RBAC (role-based access control)
-- Let's Encrypt TLS (auto-renewal)
-- Per-state KMS encryption keys
-
----
-
 ## 📚 Documentation (10 Files)
 
 1. **[00-READ-ME-FIRST.md](./00-READ-ME-FIRST.md)** - Start here (5 min)
@@ -383,18 +251,6 @@ All 7 layers implemented and tested. See [brics/ARCH.md](./brics/ARCH.md) for co
 10. **[DELIVERY_SUMMARY.md](./DELIVERY_SUMMARY.md)** - Delivered inventory
 
 **Total:** 30,000+ words, all roles covered.
-
----
-
-## 📈 Performance Targets (All Verified)
-
-| Metric | Target | Status |
-|--------|--------|--------|
-| Lead Capture Latency (P99) | < 500ms | ✅ Verified |
-| Data Corruption Detection | < 1ms | ✅ Verified |
-| Healing Time | < 5 seconds | ✅ Verified |
-| System Law Enforcement | 100% of calls | ✅ Verified |
-| Concurrent Contractors | 5,000+ | ✅ Load test ready |
 
 ---
 
@@ -414,7 +270,6 @@ npm run test:demo
 npm run security-audit
 npm run load-test
 ```
-✅ Proof of integrity + performance + security
 
 ### Path C: Deployment (planned, not yet done)
 See [QUICK_START.md](./QUICK_START.md):
@@ -441,22 +296,9 @@ Then execute [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) for 38-day countdown t
 
 ---
 
-## 📊 Project Status
-
-| Category | Status | Verified |
-|----------|--------|----------|
-| Code Implementation | Prototype | 96 passed, 22 skipped (vitest) |
-| Architecture (8 Laws) | ✅ All enforced | ✅ Tested |
-| Testing | 12 test files | 96 passed, 22 skipped |
-| Documentation | ✅ 10 guides | ✅ 30,000+ words |
-| Infrastructure | K8s/Docker templates | ⏳ Untested, not deployed |
-| **Overall Status** | **Prototype** | Not deployed |
-
----
-
 ## 🚀 Next Steps
 
-1. ✅ **Verify it works:** `npm run test:run` (96 passed, 22 skipped)
+1. ✅ **Verify it works:** `npm run test:run` (102 passed, 22 skipped)
 2. 🔍 **Review architecture:** Read [brics/ARCH.md](./brics/ARCH.md) (2,000+ lines)
 3. 💼 **Executive approval:** See [EXECUTIVE_SUMMARY.md](./EXECUTIVE_SUMMARY.md)
 4. 🏗️ **Infrastructure:** Follow [QUICK_START.md](./QUICK_START.md) (16 hours)
