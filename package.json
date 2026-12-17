@@ -5,7 +5,7 @@
   "description": "JGA Enterprise OS - Copilot Build Pack",
   "private": true,
   "scripts": {
-    "test": "vitest",
+    "test": "vitest run",
     "test:run": "vitest run",
     "test:stitch": "vitest tests/sovereign-stitch.test.ts --run",
     "test:consensus": "vitest tests/sovereign-stitch-consensus.test.ts --run",
